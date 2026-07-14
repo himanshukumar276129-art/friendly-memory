@@ -22,6 +22,8 @@ export default function ExploreVedas() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [search, setSearch] = useState("");
 
+  const quickTags = ["Code", "Image", "Video", "Learn", "Write"];
+
   const tools = [
     {
       title: "VedaS Vision",
@@ -176,15 +178,20 @@ export default function ExploreVedas() {
   ];
 
   return (
-    <div className="h-screen w-full bg-white">
-      <div className="flex h-full w-full overflow-hidden">
+    <div className="min-h-screen w-full bg-background">
+      <div className="flex h-full min-h-screen w-full overflow-hidden">
         <Sidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
 
-        <main className="relative flex flex-1 flex-col overflow-y-auto bg-[#F9F9F9]">
+        <main
+          className="relative flex flex-1 flex-col overflow-y-auto"
+          style={{
+            background: "radial-gradient(circle at top left, var(--surface-1) 0%, transparent 42%), var(--background)",
+          }}
+        >
           {!sidebarOpen && (
             <button
               onClick={() => setSidebarOpen(true)}
-              className="absolute left-6 top-6 z-20 rounded-md border border-black/5 bg-white p-1.5 text-foreground/60 shadow-sm transition-colors hover:bg-black/5"
+              className="absolute left-6 top-6 z-20 rounded-md border border-border bg-card p-1.5 text-foreground/60 shadow-sm transition-colors hover:bg-secondary"
               aria-label="Show sidebar"
             >
               <PanelLeft className="h-[18px] w-[18px]" />
@@ -192,60 +199,81 @@ export default function ExploreVedas() {
           )}
 
           {/* Header */}
-          <div className="flex flex-col items-center justify-center px-8 pt-24 pb-16 text-center">
-            <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-white shadow-sm border border-black/5">
-              <Compass className="h-7 w-7 text-foreground/80" />
+          <div className="flex flex-col items-center justify-center px-8 pt-16 pb-10 text-center">
+            <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl border border-border bg-card shadow-sm">
+              <Compass className="h-7 w-7 text-primary" />
             </div>
-            <h1 className="text-4xl font-bold tracking-tight text-foreground/90 sm:text-5xl">
+            <h1 className="bg-gradient-to-r from-foreground via-foreground to-primary/80 bg-clip-text text-4xl font-black tracking-[0.02em] text-transparent sm:text-5xl">
               Explore Apex
             </h1>
-            <p className="mt-4 max-w-2xl text-base text-foreground/50 font-medium mb-8">
-              A comprehensive suite of next-generation AI tools designed for professional workflows. 
+            <p className="mt-4 mb-6 max-w-2xl text-base font-medium leading-7 text-muted-foreground">
+              A premium suite of next-generation AI tools crafted for sharp, high-impact creative and technical workflows.
             </p>
-            <input 
-                type="text" 
+            <div className="w-full max-w-md">
+              <input
+                type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search tools..."
-                className="w-full max-w-md px-6 py-3 rounded-full border border-black/10 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
-            />
+                className="w-full rounded-full border border-border/70 bg-white/80 px-6 py-3.5 text-sm text-foreground shadow-[0_12px_35px_rgba(26,25,21,0.08)] backdrop-blur-xl placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
+              />
+
+              <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                {quickTags.map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => setSearch(tag)}
+                    className="rounded-full border border-white/70 bg-white/60 px-3 py-1.5 text-xs font-semibold text-muted-foreground shadow-[0_6px_20px_rgba(26,25,21,0.05)] backdrop-blur-md transition hover:border-primary/30 hover:text-foreground"
+                  >
+                    {tag}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
           {/* Tools Grid */}
-          <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-8 pb-24 sm:grid-cols-2 lg:grid-cols-3 w-full">
-            {tools.filter(t => t.title.toLowerCase().includes(search.toLowerCase()) || t.subtitle.toLowerCase().includes(search.toLowerCase())).map((tool) => (
-              <Link
-                key={tool.title}
-                href={tool.href}
-                className={`group relative flex flex-col rounded-[24px] border border-black/5 bg-white p-6 shadow-sm transition-all duration-300 hover:shadow-md ${tool.border}`}
-              >
-                <div className={`mb-6 flex h-10 w-10 items-center justify-center rounded-xl ${tool.bg} ${tool.accent}`}>
-                  <tool.icon className="h-5 w-5" />
-                </div>
-                
-                <div className="mb-2 flex items-center gap-2">
-                  <span className={`text-[10px] font-bold tracking-[0.1em] ${tool.accent} uppercase`}>
-                    {tool.subtitle}
-                  </span>
-                </div>
-                
-                <h3 className="mb-2 text-xl font-bold tracking-tight text-foreground/80">
-                  {tool.title}
-                </h3>
-                
-                <p className="mb-6 text-sm leading-relaxed text-foreground/50">
-                  {tool.description}
-                </p>
-                
-                <div className="mt-auto flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-sm font-semibold text-foreground/70 transition-colors group-hover:text-foreground">
-                    Launch Tool
-                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+          <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-6 px-8 pb-24 sm:grid-cols-2 lg:grid-cols-3">
+            {tools
+              .filter(
+                (t) =>
+                  t.title.toLowerCase().includes(search.toLowerCase()) ||
+                  t.subtitle.toLowerCase().includes(search.toLowerCase())
+              )
+              .map((tool) => (
+                <Link
+                  key={tool.title}
+                  href={tool.href}
+                  className="group relative flex flex-col rounded-[24px] border border-border bg-card/95 p-6 shadow-[0_12px_40px_rgba(26,25,21,0.06)] transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-[0_16px_48px_rgba(201,100,66,0.14)]"
+                >
+                  <div className="mb-6 flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <tool.icon className="h-5 w-5" />
                   </div>
-                  <ArrowUpRight className="h-4 w-4 text-foreground/20 transition-all group-hover:text-foreground/40 group-hover:rotate-45" />
-                </div>
-              </Link>
-            ))}
+
+                  <div className="mb-2 flex items-center gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-[0.1em] text-primary">
+                      {tool.subtitle}
+                    </span>
+                  </div>
+
+                  <h3 className="mb-2 text-xl font-bold tracking-tight text-foreground">
+                    {tool.title}
+                  </h3>
+
+                  <p className="mb-6 text-sm leading-relaxed text-muted-foreground">
+                    {tool.description}
+                  </p>
+
+                  <div className="mt-auto flex items-center justify-between">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-foreground/80 transition-colors group-hover:text-foreground">
+                      Launch Tool
+                      <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                    </div>
+                    <ArrowUpRight className="h-4 w-4 text-foreground/20 transition-all group-hover:rotate-45 group-hover:text-foreground/40" />
+                  </div>
+                </Link>
+              ))}
           </div>
         </main>
       </div>

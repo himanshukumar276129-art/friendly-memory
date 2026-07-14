@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import type { User } from "@supabase/supabase-js";
 import {
   PenSquare,
@@ -25,8 +27,14 @@ import {
   Trash2,
   LogOut,
   LogIn,
+  Lock,
+  Paperclip,
+  Globe,
+  SearchCode,
 } from "lucide-react";
 import Sidebar from "@/components/Sidebar";
+import MessageContent from "@/components/MessageContent";
+import { getClientAiSettings } from "@/lib/ai-settings";
 import type { Chat, Folder, Message } from "@/types";
 import {
   saveChatToSupabase,
@@ -37,7 +45,28 @@ import {
   getFoldersFromSupabase,
 } from "@/lib/supabase/chat";
 
-const MODELS = ["Apex_2.1", "Apex_2.2(Thinking)", "Apex_2.2(High)", "Apex_2.2(Beta)"];
+const HEADER_MODELS = [
+  { name: "VedaApex", price: "free" },
+  { name: "VedaApex Pro", price: "200" },
+  { name: "VedaApex Ultra", price: "1000" },
+  { name: "VedaApex Max", price: "500" }
+];
+
+const COMPOSER_MODELS = [
+  { name: "Apex_2.1", price: "free" },
+  { name: "Apex_2.2(Low)", price: "200" },
+  { name: "Apex_2.2(High)", price: "500" },
+  { name: "Apex_2.2(beta)", price: "1000" }
+];
+
+const canAccess = (plan: string | undefined, price: string) => {
+  if (price === "free") return true;
+  if (!plan) return false;
+  if (price === "200") return ["200", "500", "1000"].includes(plan);
+  if (price === "500") return ["500", "1000"].includes(plan);
+  if (price === "1000") return plan === "1000";
+  return false;
+};
 
 export default function ChatInterface({ initialChatId }: { initialChatId?: string }) {
   const router = useRouter();
@@ -47,15 +76,74 @@ export default function ChatInterface({ initialChatId }: { initialChatId?: strin
   const [chats, setChats] = useState<Chat[]>([]);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [input, setInput] = useState("");
-  const [model, setModel] = useState("ollama");
+  const [model, setModel] = useState(COMPOSER_MODELS[0].name);
+  const [headerModel, setHeaderModel] = useState(HEADER_MODELS[0].name);
   const [modelOpen, setModelOpen] = useState(false);
+  const [headerModelOpen, setHeaderModelOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const [plusMenuOpen, setPlusMenuOpen] = useState(false);
   const [isThinking, setIsThinking] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [activeTool, setActiveTool] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
+  const [promoModalOpen, setPromoModalOpen] = useState(false);
+  const [promoCode, setPromoCode] = useState("");
+  const [authResolved, setAuthResolved] = useState(false);
+  const [showQuickOptions, setShowQuickOptions] = useState(true);
+  const clickCountRef = useRef(0);
+  const lastClickRef = useRef(0);
   const fileRef = useRef<HTMLInputElement>(null);
 
+  const handleLogoClick = () => {
+    const now = Date.now();
+    if (now - lastClickRef.current > 1000) clickCountRef.current = 0;
+    clickCountRef.current++;
+    lastClickRef.current = now;
+    if (clickCountRef.current === 10) {
+        setPromoModalOpen(true);
+        clickCountRef.current = 0;
+    }
+  };
+
+  const applyPromoCode = async () => {
+    const promoMap: Record<string, string> = {
+        "Aman_200": "200", "Ansh_200": "200", "Himanshu_200": "200", "Raman_200": "200", "Apex_200_2.1": "200",
+        "Aman_500": "500", "Raman_500": "500", "Ansh_500": "500", "Himanshu_500": "500", "Apex_500_2.2": "500",
+        "Aman_1000": "1000", "Raman_1000": "1000", "Ansh_1000": "1000", "Himanshu_1000": "1000", "Apex_10001_2.2": "1000"
+    };
+    
+    const code = promoCode.trim();
+    const newPlan = promoMap[code];
+    
+    if (newPlan && user) {
+        const { data, error } = await supabase.auth.updateUser({
+          data: { plan: newPlan }
+        });
+        
+        if (error) {
+            console.error("Supabase update error:", error);
+            alert("Error: " + error.message);
+        } else {
+            // Update local user state immediately
+            setUser(prev => prev ? { 
+                ...prev, 
+                user_metadata: { ...prev.user_metadata, plan: newPlan } 
+            } : null);
+            
+            alert("Plan upgraded successfully!");
+            setPromoModalOpen(false);
+            setPromoCode("");
+        }
+    } else {
+        alert("Invalid promo code");
+    }
+  };
+
   const [user, setUser] = useState<User | null>(null);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   // Listen to browser Back/Forward navigation
   useEffect(() => {
@@ -87,12 +175,22 @@ export default function ChatInterface({ initialChatId }: { initialChatId?: strin
 
   // Monitor auth state
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setUser(data.session?.user ?? null));
+    supabase.auth.getSession().then(({ data }) => {
+      setUser(data.session?.user ?? null);
+      setAuthResolved(true);
+    });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, session) => {
       setUser(session?.user ?? null);
+      setAuthResolved(true);
     });
     return () => subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (mounted && authResolved && !user) {
+      router.replace("/login");
+    }
+  }, [mounted, authResolved, user, router]);
 
   // Load state from localStorage or Supabase
   useEffect(() => {
@@ -216,6 +314,7 @@ export default function ChatInterface({ initialChatId }: { initialChatId?: strin
   function newChat() {
     setActiveChatId(null);
     setInput("");
+    setShowQuickOptions(true);
     window.history.pushState(null, "", "/");
   }
 
@@ -293,15 +392,43 @@ export default function ChatInterface({ initialChatId }: { initialChatId?: strin
     // Immediate UI update
     setMessages(prev => [...prev, userMsg]);
     setInput("");
+    setShowQuickOptions(false);
     setIsThinking(true); // Start thinking animation
+    setToolsOpen(false); // Close tools menu on send
 
     let assistantText = "AI Brain is unavailable right now.";
+
+    const getAccuracy = (plan: string | undefined) => {
+      if (!plan || plan === "free") return "50%";
+      if (plan === "200") return "75%";
+      if (plan === "500") return "90%";
+      if (plan === "1000") return "100%";
+      return "50%";
+    };
+
+    const { data: sessionData } = await supabase.auth.getSession();
+    const token = sessionData.session?.access_token;
+    
+    const headers: Record<string, string> = { 
+        "Content-Type": "application/json" 
+    };
+    if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+    }
 
     try {
       const response = await fetch("/api/chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text, chat_id: activeChatId, model }),
+        headers,
+        body: JSON.stringify({ 
+          message: text, 
+          chat_id: activeChatId, 
+          model,
+          intent: "general",
+          responseMode: "structured",
+          accuracy: getAccuracy(user?.user_metadata?.plan),
+          system_prompt: getClientAiSettings().systemPrompt,
+        }),
       });
       const data = await response.json();
 
@@ -310,9 +437,13 @@ export default function ChatInterface({ initialChatId }: { initialChatId?: strin
       }
 
       assistantText =
-        typeof data?.response === "string" && data.response.trim().length > 0
-          ? data.response
-          : "AI Brain returned an empty response.";
+        typeof data?.assistant_response === "string" && data.assistant_response.trim().length > 0
+          ? data.assistant_response
+          : typeof data?.response === "string" && data.response.trim().length > 0
+            ? data.response
+            : data?.quotaExceeded
+              ? "AI usage is exhausted right now. Please try again later."
+              : "AI Brain returned an empty response.";
     } catch (error) {
       console.error("Failed to send chat message", error);
       if (error instanceof Error && error.message) {
@@ -356,9 +487,21 @@ export default function ChatInterface({ initialChatId }: { initialChatId?: strin
     }
   }
 
+  const greeting = useMemo(() => {
+    const hour = new Date().getHours();
+    if (hour < 12) return "Good morning";
+    if (hour < 18) return "Good afternoon";
+    return "Good evening";
+  }, []);
+
+  const displayName = useMemo(() => {
+    if (!user) return "User";
+    return user.user_metadata?.full_name || user.email?.split("@")[0] || "User";
+  }, [user]);
+
   return (
     <div className="h-screen w-full">
-      <div className="flex h-full w-full overflow-hidden bg-white">
+      <div className="flex h-full w-full overflow-hidden bg-background">
         <Sidebar
           sidebarOpen={sidebarOpen}
           setSidebarOpen={setSidebarOpen}
@@ -370,6 +513,7 @@ export default function ChatInterface({ initialChatId }: { initialChatId?: strin
           chats={chats}
           deleteChat={deleteChat}
           renameChat={renameChat}
+          onLogoClick={handleLogoClick}
         />
 
         {/* Main */}
@@ -380,39 +524,50 @@ export default function ChatInterface({ initialChatId }: { initialChatId?: strin
                 {!sidebarOpen && (
                 <button
                     onClick={() => setSidebarOpen(true)}
-                    className="rounded-md p-1.5 text-foreground/60 hover:bg-black/5"
+                    className="rounded-md p-1.5 text-foreground/60 hover:bg-secondary"
                     aria-label="Show sidebar"
                 >
                     <PanelLeft className="h-[18px] w-[18px]" />
                 </button>
                 )}
-                <button
-                onClick={() => setModelOpen((o) => !o)}
-                className="flex items-center gap-3 text-[15px] font-medium text-foreground/80 hover:text-foreground"
-                >
-                <span className="tracking-wide font-semibold">{model}</span>
-                <ChevronDown className="h-4 w-4 text-foreground/55" />
-                </button>
-                {modelOpen && (
-                <div className="absolute left-6 top-12 z-20 w-48 rounded-lg border border-black/10 bg-white p-1 shadow-lg">
-                    {MODELS.map((m) => (
+                {/* Header Model Selector */}
+                <div className="relative">
                     <button
-                        key={m}
-                        onClick={() => {
-                        setModel(m);
-                        setModelOpen(false);
-                        }}
-                        className="flex w-full items-center justify-between rounded-md px-3 py-2 text-sm hover:bg-black/5"
+                        onClick={() => setHeaderModelOpen(!headerModelOpen)}
+                        className="flex items-center gap-2 text-[15px] font-medium text-foreground/80 hover:text-foreground"
                     >
-                        {m}
-                        {model === m && <Check className="h-4 w-4 text-foreground/70" />}
+                        {headerModel}
+                        <ChevronDown className="h-4 w-4 text-foreground/55" />
                     </button>
-                    ))}
+                    {headerModelOpen && (
+                        <div className="absolute left-0 top-8 z-20 w-48 rounded-lg border border-border bg-card p-1 shadow-lg">
+                            {HEADER_MODELS.map((m) => {
+                                const allowed = canAccess(user?.user_metadata?.plan, m.price);
+                                return (
+                                    <button
+                                        key={m.name}
+                                        onClick={() => {
+                                            if (allowed) {
+                                                setHeaderModel(m.name);
+                                                setHeaderModelOpen(false);
+                                            } else {
+                                                router.push("/upgrade");
+                                            }
+                                        }}
+                                        className="flex w-full items-center justify-between rounded-md px-3 py-2 text-sm hover:bg-secondary"
+                                    >
+                                        {m.name}
+                                        {!allowed && <Lock className="h-3 w-3 text-foreground/40" />}
+                                        {headerModel === m.name && allowed && <Check className="h-4 w-4 text-foreground/70" />}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    )}
                 </div>
-                )}
             </div>
             
-            <Link href="/upgrade" className="px-4 py-1.5 bg-gradient-to-r from-violet-600 to-indigo-600 text-white text-sm font-semibold rounded-full shadow hover:opacity-90 transition-all">
+            <Link href="/upgrade" className="px-4 py-1.5 bg-gradient-to-r from-primary to-primary/80 text-primary-foreground text-sm font-semibold rounded-full shadow hover:opacity-90 transition-all">
                 Upgrade
             </Link>
           </div>
@@ -420,9 +575,9 @@ export default function ChatInterface({ initialChatId }: { initialChatId?: strin
           {/* Center area */}
           <div className="flex flex-1 flex-col items-center px-6">
             {messages.length === 0 ? (
-              <div className="flex flex-1 items-center">
+              <div className="flex w-full max-w-[720px] items-center justify-center py-20">
                 <h1 className="text-center text-[28px] font-medium tracking-tight text-foreground/85 md:text-[32px]">
-                  What&apos;s on your mind today?
+                  {greeting}, {displayName}
                 </h1>
               </div>
             ) : (
@@ -434,16 +589,35 @@ export default function ChatInterface({ initialChatId }: { initialChatId?: strin
                   >
                     <div
                       className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-[15px] ${
-                        m.role === "user" ? "bg-black/[0.06] text-foreground" : "text-foreground/85"
+                        m.role === "user" ? "bg-secondary text-foreground" : "text-foreground/85"
                       }`}
                     >
-                      {m.text}
+                      {m.role === "assistant" ? (
+                        <MessageContent
+                          text={m.text}
+                          onSendPrompt={(prompt) => {
+                            setInput(prompt);
+                            setTimeout(() => {
+                              const textarea = document.querySelector<HTMLInputElement>(
+                                'input[placeholder*="Ask"]',
+                              );
+                              textarea?.focus();
+                            }, 0);
+                          }}
+                        />
+                      ) : (
+                        <div className="markdown-content">
+                          <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                            {m.text}
+                          </ReactMarkdown>
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))}
                 {isThinking && (
                   <div className="flex justify-start">
-                    <div className="rounded-2xl px-4 py-2.5 text-[15px] bg-black/[0.03] text-foreground/50 animate-pulse">
+                    <div className="rounded-2xl px-4 py-2.5 text-[15px] bg-secondary text-foreground/50 animate-pulse">
                       Thinking...
                     </div>
                   </div>
@@ -452,28 +626,37 @@ export default function ChatInterface({ initialChatId }: { initialChatId?: strin
             )}
 
             {/* Composer */}
-            <div className="w-full max-w-[720px] pb-6">
+            <div className="w-full max-w-[720px] pb-10 pt-5">
               {activeTool && (
-                <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-black/[0.05] px-3 py-1 text-xs text-foreground/70">
+                <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-secondary px-3 py-1 text-xs text-foreground/70">
                   {activeTool}
                   <button onClick={() => setActiveTool(null)} aria-label="Clear tool">
                     <X className="h-3 w-3" />
                   </button>
                 </div>
               )}
-              <div className="rounded-3xl border border-black/[0.06] bg-white px-5 py-4 shadow-[0_10px_30px_-12px_rgba(60,60,120,0.18)]">
-                <input
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
-                      e.preventDefault();
-                      send();
-                    }
-                  }}
-                  className="w-full bg-transparent text-[15px] text-foreground placeholder:text-foreground/45 focus:outline-none"
-                  placeholder={activeTool ? `Ask in ${activeTool}...` : "Ask anything"}
-                />
+              <div className="rounded-3xl border border-border bg-card px-5 py-4 shadow-[0_10px_30px_-12px_rgba(60,50,40,0.12)]">
+                <div className="flex flex-col gap-2">
+                  <input
+                    value={input}
+                    onChange={(e) => {
+                      setInput(e.target.value);
+                      if (e.target.value.trim()) {
+                        setShowQuickOptions(false);
+                      } else if (!messages.length) {
+                        setShowQuickOptions(true);
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        send();
+                      }
+                    }}
+                    className="w-full bg-transparent text-[15px] text-foreground placeholder:text-foreground/45 focus:outline-none"
+                    placeholder={activeTool ? `Ask in ${activeTool}...` : "Ask anything"}
+                  />
+                </div>
                 <div className="mt-3 flex items-center justify-between">
                   <div className="relative flex items-center gap-1">
                     <input
@@ -485,22 +668,60 @@ export default function ChatInterface({ initialChatId }: { initialChatId?: strin
                         if (f) setInput((v) => `${v} [${f.name}]`.trim());
                       }}
                     />
-                    <button
-                      onClick={() => fileRef.current?.click()}
-                      className="rounded-full p-2 text-foreground/60 hover:bg-black/5"
-                      aria-label="Attach file"
-                    >
-                      <Plus className="h-[18px] w-[18px]" />
-                    </button>
+                    <div className="relative">
+                      <button
+                        onClick={() => {
+                          setPlusMenuOpen((o) => !o);
+                          setToolsOpen(false);
+                        }}
+                        className="rounded-full p-2 text-foreground/60 hover:bg-secondary"
+                        aria-label="Add content"
+                      >
+                        <Plus className="h-[18px] w-[18px]" />
+                      </button>
+                      {plusMenuOpen && (
+                        <div className="absolute bottom-12 left-0 z-20 w-56 rounded-xl border border-border bg-card p-1 shadow-xl animate-in fade-in zoom-in-95 duration-200">
+                          {[
+                            { name: "Attach File", icon: <Paperclip className="h-4 w-4" />, action: () => fileRef.current?.click() },
+                            { name: "Image Generation", icon: <ImageIcon className="h-4 w-4" />, action: () => router.push("/image-generator") },
+                            { name: "Recent Files", icon: <Library className="h-4 w-4" />, action: () => router.push("/recent-files") },
+                            { name: "Web Search", icon: <Globe className="h-4 w-4" />, action: () => setActiveTool("Web Search") },
+                            { name: "Deep Search", icon: <SearchCode className="h-4 w-4" />, action: () => {
+                              const plan = user?.user_metadata?.plan || "free";
+                              if (["ultra", "max"].includes(plan)) {
+                                setActiveTool("Deep Search");
+                              } else {
+                                router.push("/upgrade");
+                              }
+                            }, locked: !["ultra", "max"].includes(user?.user_metadata?.plan || "") }
+                          ].map((item) => (
+                            <button
+                              key={item.name}
+                              onClick={() => {
+                                item.action();
+                                setPlusMenuOpen(false);
+                              }}
+                              className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm hover:bg-secondary text-foreground/80 hover:text-foreground transition-colors"
+                            >
+                              <div className="flex items-center gap-2">
+                                {item.icon}
+                                {item.name}
+                              </div>
+                              {item.locked && <Lock className="h-3 w-3 text-foreground/40" />}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                     <button
                       onClick={() => setToolsOpen((o) => !o)}
-                      className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-foreground/70 hover:bg-black/5"
+                      className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-foreground/70 hover:bg-secondary"
                     >
                       <SlidersHorizontal className="h-4 w-4" />
                       Tools
                     </button>
                     {toolsOpen && (
-                      <div className="absolute bottom-12 left-10 z-20 w-44 rounded-lg border border-black/10 bg-white p-1 shadow-lg">
+                      <div className="absolute bottom-12 left-10 z-20 w-44 rounded-lg border border-border bg-card p-1 shadow-lg">
                         {["Image", "Video", "PPT", "KodiXapex", "Explore Apex"].map((t) => (
                           <button
                             key={t}
@@ -518,7 +739,7 @@ export default function ChatInterface({ initialChatId }: { initialChatId?: strin
                               }
                               setToolsOpen(false);
                             }}
-                            className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-black/5"
+                            className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-secondary"
                           >
                             {t}
                           </button>
@@ -526,10 +747,46 @@ export default function ChatInterface({ initialChatId }: { initialChatId?: strin
                       </div>
                     )}
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-2">
+                    {/* Model Selector in Composer */}
+                    <div className="relative">
+                        <button 
+                            onClick={() => setModelOpen(!modelOpen)}
+                            className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-secondary rounded-full text-foreground/70 hover:bg-secondary/80"
+                        >
+                            {model}
+                            <ChevronDown className="h-3 w-3" />
+                        </button>
+                        {modelOpen && (
+                            <div className="absolute bottom-10 right-0 z-20 w-48 rounded-lg border border-border bg-card p-1 shadow-lg">
+                                {COMPOSER_MODELS.map((m) => {
+                                    const allowed = canAccess(user?.user_metadata?.plan, m.price);
+                                    return (
+                                        <button
+                                            key={m.name}
+                                            onClick={() => {
+                                                if (allowed) {
+                                                    setModel(m.name);
+                                                    setModelOpen(false);
+                                                } else {
+                                                    router.push("/upgrade");
+                                                }
+                                            }}
+                                            className="flex w-full items-center justify-between rounded-md px-3 py-2 text-sm hover:bg-secondary"
+                                        >
+                                            {m.name}
+                                            {!allowed && <Lock className="h-3 w-3 text-foreground/40" />}
+                                            {model === m.name && allowed && <Check className="h-4 w-4 text-foreground/70" />}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </div>
+                    
                     <button
                       onClick={() => setListening((l) => !l)}
-                      className={`rounded-full p-2 hover:bg-black/5 ${listening ? "text-red-500" : "text-foreground/55"}`}
+                      className={`rounded-full p-2 hover:bg-secondary ${listening ? "text-red-500" : "text-foreground/55"}`}
                       aria-label="Voice input"
                     >
                       <Mic className="h-[18px] w-[18px]" />
@@ -545,7 +802,7 @@ export default function ChatInterface({ initialChatId }: { initialChatId?: strin
                     ) : (
                       <button
                         onClick={() => alert("Voice mode")}
-                        className="rounded-full border border-black/10 p-2 text-foreground/70 hover:bg-black/5"
+                        className="rounded-full border border-border p-2 text-foreground/70 hover:bg-secondary"
                         aria-label="Audio mode"
                       >
                         <AudioLines className="h-[18px] w-[18px]" />
@@ -557,6 +814,23 @@ export default function ChatInterface({ initialChatId }: { initialChatId?: strin
             </div>
           </div>
         </main>
+        {promoModalOpen && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+                <div className="w-80 rounded-xl bg-card p-6 shadow-xl">
+                    <h2 className="mb-4 text-lg font-semibold">Enter Promo Code</h2>
+                    <input
+                        value={promoCode}
+                        onChange={(e) => setPromoCode(e.target.value)}
+                        className="mb-4 w-full rounded border p-2"
+                        placeholder="Enter code"
+                    />
+                    <div className="flex justify-end gap-2">
+                        <button onClick={() => setPromoModalOpen(false)} className="px-3 py-1 text-sm">Cancel</button>
+                        <button onClick={applyPromoCode} className="rounded bg-black px-3 py-1 text-sm text-white">Apply</button>
+                    </div>
+                </div>
+            </div>
+        )}
       </div>
     </div>
   );

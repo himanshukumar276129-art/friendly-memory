@@ -31,7 +31,7 @@ export default function CanvasEditor({ imageUrl }: CanvasEditorProps) {
   return (
     <div {...getRootProps()} className="flex flex-1 flex-col items-center">
       <input {...getInputProps()} />
-      <Stage width={500} height={600} className="border border-black/10 rounded-lg">
+      <Stage width={500} height={600} className="border border-border rounded-lg">
         <Layer>
           {elements.map((el, i) => (
             <KonvaImage

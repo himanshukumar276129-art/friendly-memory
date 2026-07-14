@@ -89,7 +89,7 @@ export default function UpgradePage() {
             const { data } = await supabase.auth.getSession();
             const token = data.session?.access_token;
 
-            const res = await fetch("https://vedaapex-m77e.onrender.com/api/v1/payments/verify", {
+            const res = await fetch("https://vedaapex.onrender.com/api/v1/payments/verify", {
                 method: "POST",
                 headers: { 
                     "Content-Type": "application/json",

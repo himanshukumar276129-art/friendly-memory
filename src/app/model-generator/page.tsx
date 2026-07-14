@@ -55,26 +55,26 @@ export default function ModelGenerator() {
   }, []);
 
   return (
-    <div className="h-screen w-full bg-white flex">
+    <div className="h-screen w-full bg-card flex">
       <Sidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
 
-      <main className="flex-1 flex flex-col p-8 bg-[#F9F9F9] overflow-y-auto">
+      <main className="flex-1 flex flex-col p-4 lg:p-8 bg-[#F9F9F9] overflow-y-auto">
         <h1 className="text-2xl font-bold mb-6">Vedaa Pex 3D Generator</h1>
         
-        <div className="flex gap-6 h-[500px]">
-          <div className="bg-white rounded-2xl border border-black/10 p-4 flex-1 shadow-sm relative">
+        <div className="flex flex-col lg:flex-row gap-6 min-h-[500px]">
+          <div className="bg-card rounded-2xl border border-border p-4 flex-1 shadow-sm relative min-h-[300px]">
              <div ref={mountRef} className="w-full h-full rounded-xl overflow-hidden bg-black/[0.02]" />
              <div className="absolute top-6 right-6 flex flex-col gap-2">
-                <button className="p-2 bg-white rounded-lg shadow-sm border border-black/10"><Palette className="h-5 w-5"/></button>
-                <button className="p-2 bg-white rounded-lg shadow-sm border border-black/10"><Layers className="h-5 w-5"/></button>
-                <button className="p-2 bg-white rounded-lg shadow-sm border border-black/10"><RotateCcw className="h-5 w-5"/></button>
+                <button className="p-2 bg-card rounded-lg shadow-sm border border-border"><Palette className="h-5 w-5"/></button>
+                <button className="p-2 bg-card rounded-lg shadow-sm border border-border"><Layers className="h-5 w-5"/></button>
+                <button className="p-2 bg-card rounded-lg shadow-sm border border-border"><RotateCcw className="h-5 w-5"/></button>
              </div>
           </div>
           
-          <div className="w-[350px] space-y-6">
-             <div className="bg-white rounded-2xl border border-black/10 p-6 shadow-sm space-y-4">
+          <div className="w-full lg:w-[350px] space-y-6">
+             <div className="bg-card rounded-2xl border border-border p-6 shadow-sm space-y-4">
                 <label className="block text-sm font-medium text-foreground/70">Image to 3D</label>
-                <div {...getRootProps()} className={`border-2 border-dashed rounded-xl p-4 text-center cursor-pointer hover:bg-black/5 transition-colors ${isDragActive ? 'border-blue-500 bg-blue-50' : ''}`}>
+                <div {...getRootProps()} className={`border-2 border-dashed rounded-xl p-4 text-center cursor-pointer hover:bg-secondary transition-colors ${isDragActive ? 'border-blue-500 bg-blue-50' : ''}`}>
                   <input {...getInputProps()} />
                   {file ? (
                     <div className="flex items-center gap-3 bg-black/5 p-2 rounded-lg">
@@ -97,7 +97,7 @@ export default function ModelGenerator() {
                 <textarea 
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
-                  className="w-full h-24 rounded-xl border border-black/10 bg-[#FAFAFA] p-3 text-sm focus:outline-none"
+                  className="w-full h-24 rounded-xl border border-border bg-[#FAFAFA] p-3 text-sm focus:outline-none"
                   placeholder="Describe your model..."
                 />
                 <button 
@@ -113,7 +113,7 @@ export default function ModelGenerator() {
         <div className="mt-8">
           <h2 className="text-lg font-bold mb-4 flex items-center gap-2"><History className="h-5 w-5" /> Recent Generations</h2>
           <div className="grid grid-cols-4 gap-4">
-            {[1,2,3,4].map(i => <div key={i} className="h-32 bg-white border border-black/10 rounded-xl" />)}
+            {[1,2,3,4].map(i => <div key={i} className="h-32 bg-card border border-border rounded-xl" />)}
           </div>
         </div>
       </main>

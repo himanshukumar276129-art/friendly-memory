@@ -26,7 +26,7 @@ export default function FileConverter() {
   const { getRootProps, getInputProps, isDragActive } = useDropzone({ onDrop });
 
   return (
-    <div className="h-screen w-full bg-white flex">
+    <div className="h-screen w-full bg-card flex">
       <Sidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
 
       <main className="flex-1 flex flex-col p-8 bg-[#F9F9F9]">
@@ -34,7 +34,7 @@ export default function FileConverter() {
         
         <div 
           {...getRootProps()} 
-          className={`border-2 border-dashed rounded-2xl p-8 flex flex-col items-center justify-center cursor-pointer transition-colors ${isDragActive ? 'border-blue-500 bg-blue-50' : 'border-black/10 bg-white'}`}
+          className={`border-2 border-dashed rounded-2xl p-8 flex flex-col items-center justify-center cursor-pointer transition-colors ${isDragActive ? 'border-blue-500 bg-blue-50' : 'border-border bg-card'}`}
         >
           <input {...getInputProps()} />
           
@@ -68,7 +68,7 @@ export default function FileConverter() {
                   type="text" 
                   value={fileName} 
                   onChange={(e) => setFileName(e.target.value)} 
-                  className="w-full rounded-xl border border-black/10 bg-white p-3 text-sm focus:outline-none"
+                  className="w-full rounded-xl border border-border bg-card p-3 text-sm focus:outline-none"
                   placeholder="Enter filename"
                 />
               </div>
@@ -77,7 +77,7 @@ export default function FileConverter() {
                 <select 
                   value={format} 
                   onChange={(e) => setFormat(e.target.value)}
-                  className="w-full rounded-xl border border-black/10 bg-white p-3 text-sm focus:outline-none"
+                  className="w-full rounded-xl border border-border bg-card p-3 text-sm focus:outline-none"
                 >
                   <option value="pdf">PDF</option>
                   <option value="png">PNG</option>
@@ -96,7 +96,7 @@ export default function FileConverter() {
         <div className="mt-12">
           <h2 className="text-lg font-bold mb-4 flex items-center gap-2">Recent Conversions</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {[1,2,3].map(i => <div key={i} className="h-24 bg-white border border-black/10 rounded-xl" />)}
+            {[1,2,3].map(i => <div key={i} className="h-24 bg-card border border-border rounded-xl" />)}
           </div>
         </div>
       </main>

@@ -39,7 +39,7 @@ export default function VideoGenerator() {
     localStorage.setItem("video_generations", JSON.stringify(newHistory));
   };
 
-  const handleGenerate = (prompt: string) => {
+  const handleGenerate = (prompt: string, file: File | null, aspectRatio: string, shape: string) => {
     if (!prompt.trim()) return;
     setIsGenerating(true);
     setTimeout(() => {
@@ -47,6 +47,7 @@ export default function VideoGenerator() {
       setGeneratedVideo(url);
       saveToHistory(url, prompt);
       setIsGenerating(false);
+      console.log(`Generated video with aspect ratio: ${aspectRatio}, shape: ${shape}`);
     }, 3000);
   };
 
@@ -71,10 +72,10 @@ export default function VideoGenerator() {
             className="h-full w-full object-cover"
           />
           <div className="absolute top-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-            <button className="rounded-full bg-white/90 p-2 shadow-lg hover:bg-white">
+            <button className="rounded-full bg-card/90 p-2 shadow-lg hover:bg-card">
               <Download className="h-4 w-4" />
             </button>
-            <button className="rounded-full bg-white/90 p-2 shadow-lg hover:bg-white">
+            <button className="rounded-full bg-card/90 p-2 shadow-lg hover:bg-card">
               <Share2 className="h-4 w-4" />
             </button>
           </div>

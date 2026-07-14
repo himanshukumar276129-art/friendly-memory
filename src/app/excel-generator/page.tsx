@@ -7,7 +7,7 @@ export default function ExcelGenerator() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [data, setData] = useState<string[][] | null>(null);
 
-  const handleGenerate = (prompt: string) => {
+  const handleGenerate = (prompt: string, file: File | null, aspectRatio: string, shape: string) => {
     setIsGenerating(true);
     setTimeout(() => {
       setData([
@@ -31,8 +31,8 @@ export default function ExcelGenerator() {
       {data ? (
         <table className="w-full text-sm border-collapse">
           {data.map((row, i) => (
-            <tr key={i} className="border-b border-black/5">
-              {row.map((cell, j) => <td key={j} className="p-3 border-r border-black/5">{cell}</td>)}
+            <tr key={i} className="border-b border-border">
+              {row.map((cell, j) => <td key={j} className="p-3 border-r border-border">{cell}</td>)}
             </tr>
           ))}
         </table>

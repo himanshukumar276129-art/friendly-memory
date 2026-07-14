@@ -9,7 +9,7 @@ export default function FilesPage() {
 
   return (
     <div className="h-screen w-full">
-      <div className="flex h-full w-full overflow-hidden bg-white">
+      <div className="flex h-full w-full overflow-hidden bg-card">
         <Sidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
         <main className="flex-1 p-8 overflow-y-auto">
           <div className="flex items-center justify-between mb-8">
@@ -21,11 +21,11 @@ export default function FilesPage() {
           </div>
           
           <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4">
-            <div className="p-4 border rounded-xl hover:bg-black/5 cursor-pointer flex flex-col items-center justify-center text-center">
+            <div className="p-4 border rounded-xl hover:bg-secondary cursor-pointer flex flex-col items-center justify-center text-center">
               <Folder className="h-12 w-12 text-blue-500 mb-2" />
               <span className="text-sm font-medium">Documents</span>
             </div>
-            <div className="p-4 border rounded-xl hover:bg-black/5 cursor-pointer flex flex-col items-center justify-center text-center">
+            <div className="p-4 border rounded-xl hover:bg-secondary cursor-pointer flex flex-col items-center justify-center text-center">
               <File className="h-12 w-12 text-foreground/40 mb-2" />
               <span className="text-sm font-medium">analysis.pdf</span>
               <span className="text-xs text-foreground/40">2.4 MB</span>
